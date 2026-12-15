@@ -17,7 +17,7 @@ sdkver="34"
 mesasrc="https://github.com/whitebelyash/mesa-unified"
 srcfolder="mesa"
 
-set -uo pipefail
+set -euo pipefail
 
 run_all(){
 	echo "====== Begin building TU V$BUILD_VERSION for Adreno 640 (Smooth & Stable)! ======"
@@ -185,13 +185,12 @@ cpu = 'x86_64'
 endian = 'little'
 EOF
 
-	echo "Configuring build with Meson (Release + LTO)..."
+	echo "Configuring build with Meson (Release, LTO disabled)..."
 	meson setup "$workdir/$srcfolder/build-android-aarch64" \
 		--cross-file "$workdir/$srcfolder/android-aarch64.txt" \
 		--native-file "$workdir/$srcfolder/native.txt" \
 		--prefix "/tmp/turnip-$out_tag" \
 		-Dbuildtype=release \
-		-Db_lto=true \
 		-Dstrip=true \
 		-Dplatforms=android \
 		-Dvideo-codecs= \
@@ -217,7 +216,7 @@ EOF
 {
   "schemaVersion": 1,
   "name": "Turnip Adreno 640 Smooth ($out_tag) v$BUILD_VERSION",
-  "description": "LTO-optimized Mesa Turnip driver from $branch branch for Adreno 640 / Poco X3 Pro (API $sdkver)",
+  "description": "Mesa Turnip driver from $branch branch for Adreno 640 / Poco X3 Pro (API $sdkver)",
   "author": "whitebelyash",
   "packageVersion": "1",
   "vendor": "Mesa",
