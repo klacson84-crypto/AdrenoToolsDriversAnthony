@@ -6,7 +6,10 @@ on:
       build_version:
         description: "Build version tag"
         required: true
-        default: "adreno640-stable-v1"
+        default: "adreno640-v3"
+
+env:
+  CCACHE_DIR: /home/runner/.ccache
 
 jobs:
   build-turnip:
@@ -42,3 +45,4 @@ jobs:
           name: turnip-a640-drivers-${{ github.event.inputs.build_version }}
           path: /tmp/turnip-a640-*.zip
           if-no-files-found: error
+          retention-days: 14
