@@ -20,10 +20,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git meson ninja-build patchelf unzip curl python3-pip flex bison zip glslang-tools ccache
 
-      - name: Setup ccache
-        uses: hendrikmueller/ccache-action@v1.2
+      - name: Cache ccache directory
+        uses: actions/cache@v4
         with:
-          key: turnip-a640-${{ github.event.inputs.build_version }}
+          path: ~/.ccache
+          key: ccache-a640-${{ github.event.inputs.build_version }}-${{ runner.os }}
+          restore-keys: |
+            ccache-a640-${{ github.event.inputs.build_version }}-
+            ccache-a640-
 
       - name: Run Turnip builder script
         env:
