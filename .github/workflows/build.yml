@@ -6,7 +6,7 @@ on:
       build_version:
         description: "Build version tag"
         required: true
-        default: "adreno640-smooth-v1"
+        default: "adreno640-stable-v1"
 
 jobs:
   build-turnip:
@@ -24,9 +24,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.ccache
-          key: ccache-a640-${{ github.event.inputs.build_version }}-${{ runner.os }}
+          key: ccache-a640-${{ runner.os }}-${{ github.event.inputs.build_version }}
           restore-keys: |
-            ccache-a640-${{ github.event.inputs.build_version }}-
+            ccache-a640-${{ runner.os }}-
             ccache-a640-
 
       - name: Run Turnip builder script
@@ -41,3 +41,4 @@ jobs:
         with:
           name: turnip-a640-drivers-${{ github.event.inputs.build_version }}
           path: /tmp/turnip-a640-*.zip
+          if-no-files-found: error
