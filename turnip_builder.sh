@@ -6,11 +6,10 @@ red='\033[0;31m'
 yellow='\033[1;33m'
 nocolor='\033[0m'
 
-BUILD_VERSION="${BUILD_VERSION:-adreno640-smooth-v1}"
+BUILD_VERSION="${BUILD_VERSION:-adreno640-stable-v1}"
 deps="git meson ninja patchelf unzip curl pip flex bison zip glslang glslangValidator"
-workdir="$(pwd)/turnip_workdir"
 base_workdir="$(pwd)"
-magiskdir="$workdir/turnip_module"
+workdir="$base_workdir/turnip_workdir"
 ndkver="android-ndk-r29"
 ndk="$workdir/$ndkver/toolchains/llvm/prebuilt/linux-x86_64/bin"
 sdkver="34"
@@ -20,16 +19,19 @@ srcfolder="mesa"
 set -euo pipefail
 
 run_all(){
-	echo "====== Begin building TU V$BUILD_VERSION for Adreno 640 (Smooth & Stable)! ======"
-	echo "Current directory: $base_workdir"
-	check_deps || return 1
-	prepare_workdir || return 1
+	echo "====== Begin building TU V$BUILD_VERSION for Adreno 640 (Stable) ======"
+	echo "Base directory: $base_workdir"
+	check_deps
+	prepare_workdir
 
 	# Build base turnip first
-	build_lib_for_android "turnip/gen8" "turnip" "no" || return 1
+	build_lib_for_android "turnip/gen8" "turnip" "no"
 
 	# Build turnip-sync (applies patches only if valid files exist in ./patches)
-	build_lib_for_android "turnip/gen8" "turnip-sync" "apply" || return 1
+	build_lib_for_android "turnip/gen8" "turnip-sync" "apply"
+
+	cd "$base_workdir"
+	echo -e "$green All builds completed cleanly! $nocolor"
 }
 
 check_deps(){
@@ -46,7 +48,7 @@ check_deps(){
 
 	if [ "$deps_missing" -eq 1 ]; then
 		echo -e "$red Please install missing dependencies $nocolor"
-		return 1
+		exit 1
 	fi
 
 	if command -v ccache >/dev/null 2>&1 ; then
@@ -63,50 +65,51 @@ check_deps(){
 
 prepare_workdir(){
 	echo "Preparing work directory ..."
-	mkdir -p "$workdir" || return 1
-	cd "$workdir" || return 1
+	mkdir -p "$workdir"
+	cd "$workdir"
 
-	if [ ! -d "$ndk/aarch64-linux-android${sdkver}-clang" ]; then
+	if [ ! -x "$ndk/aarch64-linux-android${sdkver}-clang" ]; then
 		if [ ! -f "$workdir/${ndkver}-linux.zip" ]; then
 			echo "Downloading android-ndk from google server ..."
-			curl -fL "https://dl.google.com/android/repository/${ndkver}-linux.zip" --output "$workdir/${ndkver}-linux.zip" || return 1
+			curl -fL "https://dl.google.com/android/repository/${ndkver}-linux.zip" --output "$workdir/${ndkver}-linux.zip"
 		fi
 		echo "Extracting android-ndk ..."
 		rm -rf "$workdir/$ndkver"
-		unzip -q "$workdir/${ndkver}-linux.zip" -d "$workdir" || return 1
+		unzip -q "$workdir/${ndkver}-linux.zip" -d "$workdir"
 	fi
 
 	if [ ! -d "$workdir/$srcfolder/.git" ]; then
 		echo "Downloading mesa source ..."
 		rm -rf "$workdir/$srcfolder"
-		git clone "$mesasrc" --depth=1 --no-single-branch "$workdir/$srcfolder" || return 1
+		git clone "$mesasrc" --depth=1 --no-single-branch "$workdir/$srcfolder"
 	fi
 
-	cd "$workdir/$srcfolder" || return 1
+	cd "$workdir/$srcfolder"
 }
 
 apply_patch_safe() {
 	local patch_file="$1"
 	echo "Checking patch: $patch_file"
 	if git apply --check "$patch_file" 2>/dev/null; then
-		git apply "$patch_file" || return 1
+		git apply "$patch_file"
 		echo -e "$green Applied patch: $patch_file $nocolor"
 	else
 		echo -e "$yellow Skipping incompatible/already-applied patch: $patch_file $nocolor"
 	fi
 }
 
-# $1 - real branch, $2 - escaped branch name, $3 - "apply" or "no"
+# $1 - real branch, $2 - output tag, $3 - "apply" or "no"
 build_lib_for_android(){
 	local branch="$1"
 	local out_tag="$2"
 	local do_patch="${3:-no}"
 
 	echo "==== Building Mesa on origin/$branch ($out_tag) ===="
-	cd "$workdir/$srcfolder" || return 1
-	git fetch origin "$branch" --depth=1 2>/dev/null || true
-	git checkout --force "origin/$branch" || return 1
-	git clean -fd || return 1
+	cd "$workdir/$srcfolder"
+	git fetch origin "$branch" --depth=1
+	git checkout --force "origin/$branch"
+	git reset --hard "origin/$branch"
+	git clean -fdx
 
 	if [ "$do_patch" = "apply" ] && [ -d "$base_workdir/patches" ]; then
 		shopt -s nullglob
@@ -115,7 +118,7 @@ build_lib_for_android(){
 		if [ "${#patch_files[@]}" -gt 0 ]; then
 			for patch in "${patch_files[@]}"; do
 				[ -f "$patch" ] || continue
-				apply_patch_safe "$patch" || return 1
+				apply_patch_safe "$patch"
 			done
 		else
 			echo -e "$yellow No patch files found in $base_workdir/patches (continuing cleanly) $nocolor"
@@ -152,7 +155,7 @@ EOF
 	fi
 
 	rm -rf "$workdir/$srcfolder/build-android-aarch64" "/tmp/turnip-$out_tag"
-	mkdir -p "/tmp/turnip-$out_tag/lib" || return 1
+	mkdir -p "/tmp/turnip-$out_tag/lib"
 
 	cat <<EOF > "$workdir/$srcfolder/android-aarch64.txt"
 [binaries]
@@ -185,12 +188,13 @@ cpu = 'x86_64'
 endian = 'little'
 EOF
 
-	echo "Configuring build with Meson (Release, LTO disabled)..."
+	echo "Configuring build with Meson (Release, NDEBUG enabled, safe flags)..."
 	meson setup "$workdir/$srcfolder/build-android-aarch64" \
 		--cross-file "$workdir/$srcfolder/android-aarch64.txt" \
 		--native-file "$workdir/$srcfolder/native.txt" \
 		--prefix "/tmp/turnip-$out_tag" \
 		-Dbuildtype=release \
+		-Db_ndebug=true \
 		-Dstrip=true \
 		-Dplatforms=android \
 		-Dvideo-codecs= \
@@ -201,21 +205,21 @@ EOF
 		-Dvulkan-beta=true \
 		-Dfreedreno-kmds=kgsl \
 		-Degl=disabled \
-		-Dandroid-libbacktrace=disabled || return 1
+		-Dandroid-libbacktrace=disabled
 
 	echo "Compiling with Ninja..."
-	ninja -C "$workdir/$srcfolder/build-android-aarch64" install || return 1
+	ninja -C "$workdir/$srcfolder/build-android-aarch64" install
 
 	if [ ! -f "/tmp/turnip-$out_tag/lib/libvulkan_freedreno.so" ]; then
 		echo -e "$red libvulkan_freedreno.so not generated! $nocolor"
-		return 1
+		exit 1
 	fi
 
-	cd "/tmp/turnip-$out_tag/lib" || return 1
+	cd "/tmp/turnip-$out_tag/lib"
 	cat <<EOF > "meta.json"
 {
   "schemaVersion": 1,
-  "name": "Turnip Adreno 640 Smooth ($out_tag) v$BUILD_VERSION",
+  "name": "Turnip Adreno 640 Stable ($out_tag) - $BUILD_VERSION",
   "description": "Mesa Turnip driver from $branch branch for Adreno 640 / Poco X3 Pro (API $sdkver)",
   "author": "whitebelyash",
   "packageVersion": "1",
@@ -227,7 +231,7 @@ EOF
 EOF
 
 	rm -f "/tmp/turnip-a640-${out_tag}-V${BUILD_VERSION}.zip"
-	zip -q "/tmp/turnip-a640-${out_tag}-V${BUILD_VERSION}.zip" libvulkan_freedreno.so meta.json || return 1
+	zip -q "/tmp/turnip-a640-${out_tag}-V${BUILD_VERSION}.zip" libvulkan_freedreno.so meta.json
 
 	echo -e "$green Done: /tmp/turnip-a640-${out_tag}-V${BUILD_VERSION}.zip $nocolor"
 }
