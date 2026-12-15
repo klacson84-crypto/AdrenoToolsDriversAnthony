@@ -6,7 +6,7 @@ red='\033[0;31m'
 yellow='\033[1;33m'
 nocolor='\033[0m'
 
-BUILD_VERSION="${BUILD_VERSION:-adreno640-stable-v1}"
+BUILD_VERSION="${BUILD_VERSION:-adreno640-v3}"
 deps="git meson ninja patchelf unzip curl pip flex bison zip glslang glslangValidator"
 base_workdir="$(pwd)"
 workdir="$base_workdir/turnip_workdir"
@@ -19,7 +19,7 @@ srcfolder="mesa"
 set -euo pipefail
 
 run_all(){
-	echo "====== Begin building TU V$BUILD_VERSION for Adreno 640 (Stable) ======"
+	echo "====== Begin building TU $BUILD_VERSION for Adreno 640 (v3) ======"
 	echo "Base directory: $base_workdir"
 	check_deps
 	prepare_workdir
@@ -31,7 +31,7 @@ run_all(){
 	build_lib_for_android "turnip/gen8" "turnip-sync" "apply"
 
 	cd "$base_workdir"
-	echo -e "$green All builds completed cleanly! $nocolor"
+	echo -e "$green All v3 builds completed cleanly! $nocolor"
 }
 
 check_deps(){
@@ -128,7 +128,7 @@ build_lib_for_android(){
 	echo "Pushing TU_VERSION..."
 	mkdir -p ./src/freedreno/vulkan
 	cat <<EOF > ./src/freedreno/vulkan/tu_version.h
-#define TUGEN8_DRV_VERSION "v$BUILD_VERSION"
+#define TUGEN8_DRV_VERSION "$BUILD_VERSION"
 EOF
 
 	mkdir -p "$workdir/bin"
@@ -219,7 +219,7 @@ EOF
 	cat <<EOF > "meta.json"
 {
   "schemaVersion": 1,
-  "name": "Turnip Adreno 640 Stable ($out_tag) - $BUILD_VERSION",
+  "name": "Turnip Adreno 640 v3 ($out_tag) - $BUILD_VERSION",
   "description": "Mesa Turnip driver from $branch branch for Adreno 640 / Poco X3 Pro (API $sdkver)",
   "author": "whitebelyash",
   "packageVersion": "1",
